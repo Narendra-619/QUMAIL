@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QUMAIL — Quantum-Secure Mail (Demo)</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#ffffff; --muted:#6b7280; --accent:#0f172a;
+      --green:#10b981; --orange:#f59e0b; --red:#ef4444; --blue:#3b82f6;
+      --surface-shadow: 0 6px 18px rgba(17,24,39,0.06);
+      --glass: rgba(255,255,255,0.7);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    /* Dark mode variables */
+    .dark {
+      --bg:#071023; --card:#071428; --muted:#94a3b8; --accent:#e6f0ff;
+      --green:#14b8a6; --orange:#fb923c; --red:#fb7185; --blue:#60a5fa;
+      --surface-shadow: 0 6px 18px rgba(2,6,23,0.6);
+      --glass: rgba(10,14,20,0.6);
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg) 0%, #e9eef8 100%);color:var(--accent);min-height:100vh}
+    header{display:flex;align-items:center;gap:1rem;padding:14px 20px;background:var(--card);box-shadow:var(--surface-shadow);position:sticky;top:0;z-index:30}
+    .logo{display:flex;align-items:center;gap:.6rem}
+    .logo svg{width:36px;height:36px}
+    .title{font-weight:700;font-size:1.05rem}
+
+    .app{display:flex;gap:20px;padding:20px;max-width:1200px;margin:20px auto}
+    nav.sidebar{width:260px;background:var(--card);padding:14px;border-radius:12px;box-shadow:var(--surface-shadow);display:flex;flex-direction:column;gap:12px}
+    nav .nav-item{display:flex;align-items:center;gap:.7rem;padding:10px;border-radius:8px;cursor:pointer}
+    nav .nav-item:hover{background:rgba(0,0,0,0.03)}
+    nav .nav-item.active{background:linear-gradient(90deg,#eef2ff, #fff);box-shadow:inset 0 0 0 1px rgba(59,130,246,0.08)}
+    main{flex:1;display:flex;flex-direction:column;gap:16px}
+
+    /* Compose card */
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:var(--surface-shadow)}
+    label{display:block;font-size:.825rem;color:var(--muted);margin-bottom:6px}
+    input[type="text"],input[type="email"],select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;font-size:.95rem;background:transparent;color:var(--accent)}
+    textarea{min-height:160px;resize:vertical}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+
+    .actions{display:flex;gap:8px;align-items:center;margin-top:12px}
+    .btn{padding:10px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer;background:var(--glass);color:var(--accent)}
+    .btn.primary{background:linear-gradient(90deg,var(--blue), #2563eb);color:white}
+    .btn.ghost{background:transparent;border:1px solid #e6e9ef}
+
+    /* Inbox */
+    .toolbar{display:flex;gap:12px;align-items:center}
+    .search{flex:1;display:flex;align-items:center;background:rgba(0,0,0,0.03);padding:8px;border-radius:10px}
+    .search input{border:0;background:transparent;outline:0;padding:6px;width:100%;color:var(--accent)}
+    .filter{display:flex;gap:8px;align-items:center}
+    .inbox-list{display:grid;gap:10px;margin-top:8px}
+    .email-row{display:grid;grid-template-columns:40px 1fr 220px 120px 110px;gap:12px;align-items:center;padding:12px;border-radius:10px;border:1px solid rgba(0,0,0,0.03);background:linear-gradient(180deg,var(--card), #fbfdff)}
+    .meta{display:flex;flex-direction:column;gap:4px}
+    .meta .sender{font-weight:700}
+    .meta .sub{color:var(--muted);font-size:.9rem}
+    .cipher{grid-column: 2 / 4; background:#0b1220;color:#e6eef8;padding:10px;border-radius:8px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;overflow:auto;max-height:120px}
+    .small{font-size:.85rem;color:var(--muted)}
+
+    /* Actions */
+    .email-actions{display:flex;gap:8px;align-items:center;justify-self:end}
+    .icon-btn{background:transparent;border:0;padding:6px;border-radius:8px;cursor:pointer}
+    .icon-btn:hover{background:rgba(0,0,0,0.04)}
+
+    /* Badges & labels */
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px;font-weight:700;font-size:.78rem;color:white}
+    .lbl{display:inline-block;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,0.06);font-weight:700;color:var(--accent)}
+    .lbl.course{background:linear-gradient(90deg,var(--blue), #3b82f6);color:white}
+    .lbl.cert{background:linear-gradient(90deg,var(--green), #059669);color:white}
+    .lbl.meet{background:linear-gradient(90deg,var(--orange), #fb923c);color:white}
+
+    .secure-lock{display:inline-flex;align-items:center;gap:6px;padding:6px;border-radius:8px}
+    .star{font-size:18px;color:var(--muted);cursor:pointer}
+    .star.active{color:var(--orange)}
+
+    /* Trash/Attachment/Calendar panes */
+    .tabs{display:flex;gap:8px;margin-top:12px}
+    .tab{padding:8px 10px;border-radius:8px;cursor:pointer}
+    .tab.active{background:rgba(0,0,0,0.05);font-weight:700}
+
+    /* Toast */
+    .toast{position:fixed;right:20px;bottom:20px;background:rgba(15,23,42,0.95);color:white;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(2,6,23,0.35)}
+
+    /* Responsive */
+    @media (max-width:980px){
+      .app{flex-direction:column;padding:12px}
+      nav.sidebar{width:100%;flex-direction:row;overflow:auto}
+      nav .nav-item{flex:1;justify-content:center}
+      .email-row{grid-template-columns:40px 1fr; grid-auto-rows: auto}
+      .cipher{grid-column: 1 / -1}
+    }
+
+    /* Accessibility focus */
+    .nav-item:focus,.btn:focus,input:focus,textarea:focus,select:focus{outline:3px solid rgba(59,130,246,0.2);outline-offset:2px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="48" height="48" rx="10" fill="#0f172a"/><path d="M14 18h20v2H14z" fill="#fff" opacity="0.9"/><path d="M14 24h20v2H14z" fill="#fff" opacity="0.8"/><path d="M14 30h14v2H14z" fill="#fff" opacity="0.7"/></svg>
+    </div>
+    <div class="title">QUMAIL — Quantum-Secure Mail (Demo)</div>
+
+    <div style="flex:1"></div>
+
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn" id="dark-toggle" title="Toggle dark mode" aria-pressed="false">🌙</button>
+      <button class="btn" id="calendar-open" title="Open reminders/Calendar">📅 Reminders</button>
+    </div>
+  </header>
+
+  <div class="app" role="application">
+    <nav class="sidebar" aria-label="Main navigation">
+      <div class="nav-item active" id="nav-compose" tabindex="0" role="button" aria-pressed="true" onclick="switchView('compose')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 21v-3l13-13 3 3L6 21H3z" fill="#0f172a"/></svg>
+        <div>
+          <div style="font-weight:700">Compose</div>
+          <div style="font-size:.82rem;color:var(--muted)">Write a new quantum-secure mail</div>
+        </div>
+      </div>
+
+      <div class="nav-item" id="nav-inbox" tabindex="0" role="button" aria-pressed="false" onclick="switchView('inbox')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h16v4l-8 6-8-6V4z" fill="#0f172a"/></svg>
+        <div>
+          <div style="font-weight:700">Inbox</div>
+          <div style="font-size:.82rem;color:var(--muted)">Manage received messages</div>
+        </div>
+      </div>
+
+      <div class="nav-item" id="nav-attachments" tabindex="0" role="button" aria-pressed="false" onclick="switchView('attachments')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 01-7.78-7.78l8.49-8.49a3.5 3.5 0 114.95 4.95l-8.49 8.49a2 2 0 01-2.83-2.83l7.07-7.07" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>
+          <div style="font-weight:700">Attachment Vault</div>
+          <div style="font-size:.82rem;color:var(--muted)">All attachments (PDFs, certs)</div>
+        </div>
+      </div>
+
+      <div class="nav-item" id="nav-trash" tabindex="0" role="button" aria-pressed="false" onclick="switchView('trash')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/><path d="M8 6v12a2 2 0 002 2h4a2 2 0 002-2V6" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <div>
+          <div style="font-weight:700">Trash</div>
+          <div style="font-size:.82rem;color:var(--muted)">Recently deleted</div>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <!-- Compose Page -->
+      <section id="page-compose" class="card" role="region" aria-labelledby="compose-heading">
+        <h2 id="compose-heading">Compose</h2>
+        <form id="compose-form" onsubmit="return sendEmail(event)" novalidate>
+          <div class="row">
+            <div class="col">
+              <label for="to">To</label>
+              <input id="to" name="to" type="email" placeholder="recipient@example.com" required aria-required="true" />
+            </div>
+            <div class="col">
+              <label for="subject">Subject</label>
+              <input id="subject" name="subject" type="text" placeholder="Subject" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label for="message">Message</label>
+            <textarea id="message" name="message" placeholder="Write your secure message..." aria-label="Message body"></textarea>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+            <div style="flex:1">
+              <label for="sec-level">Encryption / Security</label>
+              <select id="sec-level" name="sec-level" aria-label="Select encryption level">
+                <option value="L2">Level 2 - Quantum-aided AES</option>
+                <option value="PQC">Level 3 - PQC Option</option>
+                <option value="NONE">Level 4 - No Quantum Security</option>
+              </select>
+            </div>
+
+            <div style="width:220px;">
+              <label for="self-destruct">Self-destruct (minutes, optional)</label>
+              <input id="self-destruct" type="number" min="0" placeholder="e.g., 60 (1 hour)" />
+              <div style="font-size:.82rem;color:var(--muted);margin-top:6px">If set, message will auto-move to Trash after the time passes (demo).</div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+            <div>
+              <label for="attachments">Attachments (demo)</label>
+              <input id="attachments" type="file" multiple />
+            </div>
+            <div style="flex:1"></div>
+            <div class="muted ts" aria-live="polite" id="compose-status"></div>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="submit">Send</button>
+            <button class="btn ghost" type="button" onclick="document.getElementById('compose-form').reset();">Reset</button>
+            <div style="flex:1"></div>
+            <div class="muted ts" id="compose-feedback" aria-live="polite"></div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Inbox Page -->
+      <section id="page-inbox" class="card" role="region" aria-labelledby="inbox-heading" style="display:none">
+        <h2 id="inbox-heading">Inbox</h2>
+
+        <div class="toolbar">
+          <div class="search" role="search" aria-label="Search mail">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.35-4.35" stroke="#6b7280" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="6" stroke="#6b7280" stroke-width="1.6" /></svg>
+            <input id="search" placeholder="Search by sender, subject, label..." oninput="renderInbox()" />
+          </div>
+
+          <div class="filter">
+            <label class="small" for="filter-label">Label</label>
+            <select id="filter-label" onchange="renderInbox()">
+              <option value="">All</option>
+              <option value="Course">Course</option>
+              <option value="Certificate">Certificate</option>
+              <option value="Meeting">Meeting</option>
+            </select>
+
+            <label class="small" for="filter-sec">Security</label>
+            <select id="filter-sec" onchange="renderInbox()">
+              <option value="">All</option>
+              <option value="L2">Level 2</option>
+              <option value="PQC">PQC</option>
+              <option value="NONE">None</option>
+            </select>
+
+            <button class="btn" onclick="clearFilters()">Clear</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+          <div class="tabs" role="tablist" aria-label="Inbox tabs">
+            <div class="tab active" id="tab-all" onclick="showTab('all')">All</div>
+            <div class="tab" id="tab-starred" onclick="showTab('starred')">Starred</div>
+            <div class="tab" id="tab-unread" onclick="showTab('unread')">Unread</div>
+          </div>
+        </div>
+
+        <div class="inbox-list" id="inbox-list" aria-live="polite">
+          <!-- injected -->
+        </div>
+      </section>
+
+      <!-- Attachment Vault -->
+      <section id="page-attachments" class="card" role="region" aria-labelledby="attachments-heading" style="display:none">
+        <h2 id="attachments-heading">Attachment Vault</h2>
+        <div id="attachment-vault" style="display:grid;gap:10px"></div>
+      </section>
+
+      <!-- Trash -->
+      <section id="page-trash" class="card" role="region" aria-labelledby="trash-heading" style="display:none">
+        <h2 id="trash-heading">Trash</h2>
+        <div id="trash-list" style="display:grid;gap:10px"></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn" onclick="emptyTrash()">Empty Trash (permanently)</button>
+          <div style="flex:1"></div>
+          <div class="muted small">Deleted messages remain here until permanently removed (demo).</div>
+        </div>
+      </section>
+
+      <!-- Calendar / Reminders Drawer (simple modal) -->
+      <div id="calendar-modal" style="display:none;position:fixed;right:20px;top:80px;background:var(--card);padding:12px;border-radius:10px;box-shadow:var(--surface-shadow);width:320px;z-index:60">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Reminders</strong>
+          <button class="btn" onclick="closeCalendar()">Close</button>
+        </div>
+        <div id="reminders" style="margin-top:10px"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" style="display:none"></div>
+
+  <script>
+    /***********************
+     * Placeholder mailbox data
+     * - attachments are simulated as {name,size}
+     * - selfDestructAt: timestamp (ms) or null
+     ***********************/
+    const emails = [
+      {id:1,sender:'alice@quantum.org',subject:'Project Q key',ts:'2025-09-18 09:12',sec:'L2',cipher:btoa('Top-secret key material: 0xBEEF...'),decrypted:false,labels:['Certificate'],starred:true,attachments:[{name:'cert.pdf',size:'120KB'}],selfDestructAt:null,read:false},
+      {id:2,sender:'bob@secure.com',subject:'Meeting notes',ts:'2025-09-17 16:40',sec:'L2',cipher:btoa('Notes: Sync at 11:00 IST. Agenda attached.'),decrypted:false,labels:['Meeting'],starred:false,attachments:[],selfDestructAt:null,read:false},
+      {id:3,sender:'eve@public.net',subject:'FYI: Research',ts:'2025-09-16 12:05',sec:'PQC',cipher:btoa('Paper link: https://example.com/paper.pdf'),decrypted:false,labels:['Course'],starred:false,attachments:[],selfDestructAt: null,read:true},
+      {id:4,sender:'news@alerts.com',subject:'Daily digest',ts:'2025-09-15 08:00',sec:'NONE',cipher:btoa('Today in headlines: ...'),decrypted:false,labels:[],starred:false,attachments:[],selfDestructAt:null,read:true}
+    ];
+    const trash = []; // moved-to-trash emails (keep full objects)
+    const reminders = []; // {id, emailId, message, atMs}
+
+    // security map for badges
+    const secMap = {
+      'L2':{label:'Level 2',class:'lbl.course',desc:'Quantum-aided AES'},
+      'PQC':{label:'PQC',class:'lbl.cert',desc:'Post-Quantum Cryptography'},
+      'NONE':{label:'None',class:'lbl.meet',desc:'No Quantum Security'}
+    };
+
+    // UI state
+    let currentTab = 'all';
+    let dark = false;
+
+    // toggle dark mode
+    document.getElementById('dark-toggle').addEventListener('click', () => {
+      dark = !dark;
+      document.documentElement.classList.toggle('dark', dark);
+      document.getElementById('dark-toggle').setAttribute('aria-pressed', dark);
+      showToast(dark ? 'Dark mode ON' : 'Dark mode OFF', 1200);
+    });
+
+    // Compose send
+    function isValidEmail(e){
+      if(!e) return false;
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+    }
+
+    function sendEmail(ev){
+      ev.preventDefault();
+      const to = document.getElementById('to').value.trim();
+      const subject = document.getElementById('subject').value.trim() || '(no subject)';
+      const message = document.getElementById('message').value.trim();
+      const sec = document.getElementById('sec-level').value;
+      const sd = parseInt(document.getElementById('self-destruct').value || 0,10);
+      const files = document.getElementById('attachments').files;
+
+      const status = document.getElementById('compose-status');
+      if(!isValidEmail(to)){
+        status.textContent = 'Enter a valid recipient email address';
+        document.getElementById('to').focus();
+        return false;
+      }
+      if(message.length===0){
+        status.textContent = 'Message body cannot be empty';
+        document.getElementById('message').focus();
+        return false;
+      }
+
+      // Build attachments placeholder
+      const att = [];
+      for(let i=0;i<files.length;i++){
+        att.push({name:files[i].name,size:Math.round(files[i].size/1024)+'KB'});
+      }
+
+      // Mock encryption: base64 as 'ciphertext' for demo only
+      const cipher = btoa(message);
+      const id = Date.now();
+      const ts = new Date().toISOString().replace('T',' ').slice(0,19);
+      const selfDestructAt = sd > 0 ? Date.now() + sd*60*1000 : null;
+
+      const newMail = {id,sender:'me → '+to,subject,ts,sec,cipher,decrypted:false,labels:[],starred:false,attachments:att,selfDestructAt,read:false};
+      emails.unshift(newMail);
+
+      if(selfDestructAt){
+        // schedule reminder deletion (demo) and calendar event
+        reminders.push({id: 'r'+id, emailId:id, message: `Self-destruct: ${subject}`, atMs: selfDestructAt});
+      }
+
+      showToast('Message queued (frontend demo).');
+      status.textContent = 'Message queued for sending (demo).';
+      document.getElementById('compose-form').reset();
+
+      // update views
+      switchView('inbox');
+      renderInbox();
+      renderAttachments();
+      renderReminders();
+      return false;
+    }
+
+    // Switch pages
+    function switchView(name){
+      ['compose','inbox','attachments','trash'].forEach(p=>{
+        document.getElementById('page-'+p).style.display = (p===name) ? '' : 'none';
+      });
+      // nav state
+      document.querySelectorAll('nav .nav-item').forEach(el=>el.classList.remove('active'));
+      if(name==='compose') document.getElementById('nav-compose').classList.add('active');
+      if(name==='inbox') document.getElementById('nav-inbox').classList.add('active');
+      if(name==='attachments') document.getElementById('nav-attachments').classList.add('active');
+      if(name==='trash') document.getElementById('nav-trash').classList.add('active');
+
+      if(name==='inbox') renderInbox();
+      if(name==='attachments') renderAttachments();
+      if(name==='trash') renderTrash();
+    }
+
+    // render inbox list according to search/filter/tab
+    function renderInbox(){
+      // run self-destruct check: auto-move expired to trash (demo)
+      const now = Date.now();
+      for(let i = emails.length-1; i>=0; i--){
+        const e = emails[i];
+        if(e.selfDestructAt && e.selfDestructAt <= now){
+          // move to trash
+          moveToTrash(e.id, true);
+        }
+      }
+
+      const q = (document.getElementById('search').value || '').toLowerCase();
+      const fl = document.getElementById('filter-label').value;
+      const fs = document.getElementById('filter-sec').value;
+      const container = document.getElementById('inbox-list');
+      container.innerHTML = '';
+
+      let list = emails.slice(); // copy
+      // apply tab filters
+      if(currentTab==='starred') list = list.filter(x=>x.starred);
+      if(currentTab==='unread') list = list.filter(x=>!x.read);
+
+      // apply search & filters
+      list = list.filter(e=>{
+        const matchQ = !q || e.sender.toLowerCase().includes(q) || e.subject.toLowerCase().includes(q) || (e.labels && e.labels.join(' ').toLowerCase().includes(q));
+        const matchL = !fl || (e.labels && e.labels.includes(fl));
+        const matchS = !fs || e.sec === fs;
+        return matchQ && matchL && matchS;
+      });
+
+      // order: newest first
+      list.sort((a,b)=>b.id - a.id);
+
+      list.forEach(e=>{
+        const row = document.createElement('div');
+        row.className = 'email-row';
+        row.setAttribute('data-id', e.id);
+
+        // star column
+        const starCol = document.createElement('div');
+        const starBtn = document.createElement('button');
+        starBtn.className = 'icon-btn star' + (e.starred ? ' active' : '');
+        starBtn.innerHTML = e.starred ? '★' : '☆';
+        starBtn.title = e.starred ? 'Unstar' : 'Star';
+        starBtn.onclick = ()=>toggleStar(e.id);
+        starCol.appendChild(starBtn);
+
+        // meta / sender
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const sender = document.createElement('div'); sender.className='sender'; sender.textContent = e.sender;
+        const subj = document.createElement('div'); subj.className='sub'; subj.textContent = e.subject;
+        const labelWrap = document.createElement('div');
+        // labels chips
+        (e.labels || []).forEach(lb=>{
+          const chip = document.createElement('span');
+          chip.className = 'lbl ' + (lb==='Course' ? 'course' : lb==='Certificate' ? 'cert' : 'meet');
+          chip.textContent = lb;
+          chip.style.marginRight = '6px';
+          labelWrap.appendChild(chip);
+        });
+        // allow quick add label dropdown
+        const labelSelect = document.createElement('select');
+        labelSelect.innerHTML = `<option value="">+ label</option><option value="Course">Course</option><option value="Certificate">Certificate</option><option value="Meeting">Meeting</option>`;
+        labelSelect.onchange = (ev)=>{ if(ev.target.value) addLabel(e.id, ev.target.value); ev.target.value=''; };
+        labelWrap.appendChild(labelSelect);
+
+        meta.appendChild(sender); meta.appendChild(subj); meta.appendChild(labelWrap);
+
+        // cipher / preview column
+        const cipher = document.createElement('pre');
+        cipher.className = 'cipher';
+        cipher.id = 'cipher-'+e.id;
+        cipher.textContent = e.decrypted ? atobSafe(e.cipher) : e.cipher;
+        cipher.setAttribute('aria-label', e.decrypted ? 'Decrypted plaintext' : 'Ciphertext');
+
+        // timestamp + security column
+        const infoCol = document.createElement('div');
+        infoCol.className = 'small';
+        const ts = document.createElement('div'); ts.textContent = e.ts;
+        const sec = document.createElement('div');
+        const lockIcon = document.createElement('span');
+        lockIcon.className = 'secure-lock';
+        lockIcon.innerHTML = '🔒 ' + (secMap[e.sec]?.label || e.sec);
+        lockIcon.title = secMap[e.sec]?.desc || '';
+        sec.appendChild(lockIcon);
+
+        // if self-destruct set show countdown
+        if(e.selfDestructAt){
+          const cd = document.createElement('div');
+          cd.id = 'sd-'+e.id;
+          cd.style.marginTop='6px';
+          infoCol.appendChild(cd);
+          // start countdown
+          startCountdown(e.id, e.selfDestructAt);
+        }
+
+        infoCol.appendChild(ts); infoCol.appendChild(sec);
+
+        // actions column
+        const actions = document.createElement('div');
+        actions.className='email-actions';
+
+        const decryptBtn = document.createElement('button');
+        decryptBtn.className='btn';
+        decryptBtn.textContent = e.decrypted ? 'Hide' : 'Decrypt';
+        decryptBtn.onclick = ()=>toggleDecrypt(e.id);
+        decryptBtn.setAttribute('aria-label', (e.decrypted ? 'Hide plaintext for ' : 'Decrypt ') + e.subject);
+
+        const attachBtn = document.createElement('button');
+        attachBtn.className='icon-btn';
+        attachBtn.title = (e.attachments && e.attachments.length) ? `${e.attachments.length} attachments` : 'No attachments';
+        attachBtn.innerHTML = '📎';
+        attachBtn.onclick = ()=>showAttachmentsForEmail(e.id);
+
+        const readCheckbox = document.createElement('input');
+        readCheckbox.type = 'checkbox';
+        readCheckbox.checked = !!e.read;
+        readCheckbox.title = e.read ? 'Mark as unread' : 'Mark as read';
+        readCheckbox.onchange = ()=>{ e.read = readCheckbox.checked; renderInbox(); };
+
+        const delBtn = document.createElement('button');
+        delBtn.className='icon-btn';
+        delBtn.title='Move to Trash';
+        delBtn.innerHTML = '🗑️';
+        delBtn.onclick = ()=>moveToTrash(e.id, false);
+
+        const permDelBtn = document.createElement('button');
+        permDelBtn.className='icon-btn';
+        permDelBtn.title='Delete permanently';
+        permDelBtn.innerHTML = '❌';
+        permDelBtn.onclick = ()=>permanentDelete(e.id);
+
+        actions.appendChild(decryptBtn);
+        actions.appendChild(attachBtn);
+        actions.appendChild(readCheckbox);
+        actions.appendChild(delBtn);
+        actions.appendChild(permDelBtn);
+
+        // append columns into row
+        row.appendChild(starCol);
+        row.appendChild(meta);
+        row.appendChild(cipher);
+        row.appendChild(infoCol);
+        row.appendChild(actions);
+        container.appendChild(row);
+      });
+
+      // update unread/starred counts (could be used in sidebar)
+    }
+
+    // Safe base64 decode (catch)
+    function atobSafe(s){
+      try{ return atob(s); } catch(e){ return '[Decryption failed — malformed ciphertext]'; }
+    }
+
+    // Toggle decrypt/hide
+    function toggleDecrypt(id){
+      const email = emails.find(x=>x.id===id);
+      if(!email) return;
+      const pre = document.getElementById('cipher-'+id);
+      if(email.decrypted){
+        pre.textContent = email.cipher;
+        email.decrypted = false;
+        pre.setAttribute('aria-label','Ciphertext');
+      } else {
+        try{ pre.textContent = atobSafe(email.cipher); } catch(err){ pre.textContent = '[Decryption failed]'; }
+        email.decrypted = true;
+        pre.setAttribute('aria-label','Decrypted plaintext');
+      }
+      // flash row
+      const row = pre.closest('.email-row');
+      if(row){
+        row.style.transition='box-shadow 220ms';
+        row.style.boxShadow='0 8px 30px rgba(14,165,233,0.12)';
+        setTimeout(()=>{row.style.boxShadow=''},420);
+      }
+    }
+
+    // Toggle star
+    function toggleStar(id){
+      const e = emails.find(x=>x.id===id);
+      if(!e) return;
+      e.starred = !e.starred;
+      renderInbox();
+    }
+
+    // Add label
+    function addLabel(id,label){
+      const e = emails.find(x=>x.id===id);
+      if(!e) return;
+      e.labels = e.labels || [];
+      if(!e.labels.includes(label)) e.labels.push(label);
+      renderInbox(); renderAttachments();
+    }
+
+    // Show attachments for an email (simple alert/demo)
+    function showAttachmentsForEmail(id){
+      const e = emails.find(x=>x.id===id) || trash.find(x=>x.id===id);
+      if(!e) { showToast('No email found'); return; }
+      if(!(e.attachments && e.attachments.length)){
+        showToast('No attachments for this message');
+        return;
+      }
+      // Demo: show attachments in modal (simple)
+      const list = e.attachments.map(a=>`${a.name} — ${a.size}`).join('\\n');
+      alert('Attachments:\\n' + list);
+    }
+
+    // Move to trash (soft delete)
+    function moveToTrash(id, auto=false){
+      const idx = emails.findIndex(x=>x.id===id);
+      if(idx === -1) return;
+      const e = emails.splice(idx,1)[0];
+      e.deletedAt = Date.now();
+      e.autoDeleted = !!auto;
+      trash.unshift(e);
+      renderInbox(); renderTrash(); renderAttachments();
+      showToast(auto ? 'Message auto-moved to Trash (self-destruct)' : 'Moved to Trash');
+    }
+
+    // Restore from trash
+    function restoreFromTrash(id){
+      const idx = trash.findIndex(x=>x.id===id);
+      if(idx === -1) return;
+      const e = trash.splice(idx,1)[0];
+      delete e.deletedAt; delete e.autoDeleted;
+      emails.unshift(e);
+      renderInbox(); renderTrash(); renderAttachments();
+      showToast('Restored from Trash');
+    }
+
+    // Permanent delete (from inbox)
+    function permanentDelete(id){
+      const idx = emails.findIndex(x=>x.id===id);
+      if(idx!==-1){
+        if(!confirm('Permanently delete this message? This cannot be undone (demo).')) return;
+        emails.splice(idx,1);
+        renderInbox(); renderAttachments();
+        showToast('Permanently deleted');
+        return;
+      }
+      // also check trash
+      const t = trash.findIndex(x=>x.id===id);
+      if(t!==-1){
+        if(!confirm('Permanently delete from Trash? This cannot be undone (demo).')) return;
+        trash.splice(t,1);
+        renderTrash(); renderAttachments();
+        showToast('Permanently deleted from Trash');
+      }
+    }
+
+    // Empty trash
+    function emptyTrash(){
+      if(!confirm('Empty Trash permanently?')) return;
+      trash.length = 0;
+      renderTrash(); renderAttachments();
+      showToast('Trash emptied');
+    }
+
+    // Render trash list
+    function renderTrash(){
+      const container = document.getElementById('trash-list');
+      container.innerHTML = '';
+      if(trash.length===0){
+        container.innerHTML = '<div class="small">Trash is empty.</div>';
+        return;
+      }
+      trash.forEach(e=>{
+        const row = document.createElement('div');
+        row.className = 'email-row';
+        row.style.gridTemplateColumns = '1fr 220px 140px';
+        const meta = document.createElement('div'); meta.innerHTML = `<div style="font-weight:700">${e.sender}</div><div class="sub">${e.subject}</div>`;
+        const ts = document.createElement('div'); ts.textContent = new Date(e.deletedAt||Date.now()).toLocaleString();
+        const actions = document.createElement('div'); actions.className='email-actions';
+        const restoreBtn = document.createElement('button'); restoreBtn.className='btn'; restoreBtn.textContent='Restore'; restoreBtn.onclick = ()=>restoreFromTrash(e.id);
+        const permBtn = document.createElement('button'); permBtn.className='icon-btn'; permBtn.textContent='❌'; permBtn.title='Delete permanently'; permBtn.onclick = ()=>permanentDelete(e.id);
+        actions.appendChild(restoreBtn); actions.appendChild(permBtn);
+        row.appendChild(meta); row.appendChild(ts); row.appendChild(actions);
+        container.appendChild(row);
+      });
+    }
+
+    // Render attachments vault
+    function renderAttachments(){
+      const vault = document.getElementById('attachment-vault');
+      const allAtt = [];
+      emails.concat(trash).forEach(e=>{
+        (e.attachments||[]).forEach(a=> allAtt.push({emailId:e.id, from:e.sender, name:a.name,size:a.size}));
+      });
+      vault.innerHTML = '';
+      if(allAtt.length===0){
+        vault.innerHTML = '<div class="small">No attachments yet.</div>';
+        return;
+      }
+      allAtt.forEach(a=>{
+        const row = document.createElement('div');
+        row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center'; row.style.padding='10px'; row.style.border='1px solid rgba(0,0,0,0.03)'; row.style.borderRadius='8px';
+        row.innerHTML = `<div><strong>${a.name}</strong><div class="small">From: ${a.from}</div></div><div class="small">${a.size}</div>`;
+        vault.appendChild(row);
+      });
+    }
+
+    // Show attachments modal (simple)
+    function showAttachmentsForAll(){
+      renderAttachments();
+      switchView('attachments');
+    }
+
+    // Tab switching
+    function showTab(t){
+      currentTab = t;
+      document.querySelectorAll('.tabs .tab').forEach(el=>el.classList.remove('active'));
+      document.getElementById('tab-'+t).classList.add('active');
+      renderInbox();
+    }
+
+    function clearFilters(){
+      document.getElementById('search').value='';
+      document.getElementById('filter-label').value='';
+      document.getElementById('filter-sec').value='';
+      renderInbox();
+    }
+
+    // Attachments button mapping
+    document.getElementById('nav-attachments').addEventListener('click', ()=>switchView('attachments'));
+
+    // Trash nav
+    document.getElementById('nav-trash').addEventListener('click', ()=>switchView('trash'));
+
+    // Calendar / Reminders
+    function renderReminders(){
+      const container = document.getElementById('reminders');
+      container.innerHTML = '';
+      if(reminders.length===0){
+        container.innerHTML = '<div class="small">No reminders.</div>';
+        return;
+      }
+      reminders.sort((a,b)=>a.atMs-b.atMs);
+      reminders.forEach(r=>{
+        const email = emails.concat(trash).find(x=>x.id===r.emailId);
+        const div = document.createElement('div');
+        div.style.display='flex'; div.style.justifyContent='space-between'; div.style.alignItems='center'; div.style.padding='8px 6px';
+        div.innerHTML = `<div><div style="font-weight:700">${email?email.subject:'(deleted)'}</div><div class="small">${new Date(r.atMs).toLocaleString()}</div></div>`;
+        container.appendChild(div);
+      });
+    }
+
+    document.getElementById('calendar-open').addEventListener('click', ()=> {
+      document.getElementById('calendar-modal').style.display = '';
+      renderReminders();
+    });
+    function closeCalendar(){ document.getElementById('calendar-modal').style.display='none'; }
+
+    // Countdown for self-destruct display
+    function startCountdown(id, targetMs){
+      const el = document.getElementById('sd-'+id);
+      if(!el) return;
+      function tick(){
+        const now = Date.now();
+        const diff = targetMs - now;
+        if(diff <= 0){
+          el.textContent = 'Self-destruct: now';
+          // auto-move handled elsewhere (renderInbox processes expired)
+          return;
+        }
+        const m = Math.floor(diff/60000);
+        const s = Math.floor((diff%60000)/1000);
+        el.textContent = `Self-destruct in ${m}m ${s}s`;
+        setTimeout(tick, 1000);
+      }
+      tick();
+    }
+
+    // Move items programmatically - used for auto-move on render
+    // (renderInbox runs moveToTrash when selfDestructAt <= now)
+
+    // Utility toast
+    function showToast(message, timeout=2000){
+      const t = document.getElementById('toast'); t.textContent = message; t.style.display='block';
+      setTimeout(()=>{ t.style.display='none'; }, timeout);
+    }
+
+    // initial render calls
+    renderInbox();
+    renderAttachments();
+    renderTrash();
+    renderReminders();
+
+    // keyboard accessibility for nav
+    document.querySelectorAll('nav .nav-item').forEach(el=>{
+      el.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' ') { e.preventDefault(); el.click(); } });
+    });
+
+    // expose for debugging
+    window.QUMAIL = {emails,trash,renderInbox,renderAttachments,renderTrash,moveToTrash,permanentDelete,restoreFromTrash};
+
+  </script>
+</body>
+</html>
